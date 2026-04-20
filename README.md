@@ -1,2 +1,0 @@
-# OmniTrack: Logistics Tracker
-
