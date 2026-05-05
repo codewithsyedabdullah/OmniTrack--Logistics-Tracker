@@ -1,72 +1,72 @@
 package gui;
 
+import models.Shipment;
 import services.LogisticsManager;
 
-import javax.swing.*;
-import java.awt.*;
+import javafx.geometry.Insets;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
+import javafx.scene.paint.Color;
 
 // ============================================================
-// CONCEPT: INHERITANCE -- ReportPanel EXTENDS JPanel
+// CONCEPT: INHERITANCE -- ReportPanel EXTENDS VBox
 //
 // Demonstrates:
-//   - StringBuilder output displayed in a JTextArea
+//   - StringBuilder output displayed in a TextArea
 //   - Calling generateSummaryReport() which uses a for-each loop,
 //     StringBuilder, and polymorphism (calculateShippingCost())
-//   - JScrollPane wrapping a JTextArea for scrollable long output
+//   - Scrollable TextArea for scrollable long output
 // ============================================================
-public class ReportPanel extends JPanel {
+public class ReportPanel extends VBox {
 
     private final LogisticsManager manager;
-    private JTextArea reportArea;
-    private JLabel    totalLabel;
+    private TextArea reportArea;
+    private Label    totalLabel;
 
     public ReportPanel(LogisticsManager manager) {
         this.manager = manager;
-        setLayout(new BorderLayout());
-        setBackground(AppTheme.CONTENT_BG);
+        setSpacing(10);
+        setBackground(new Background(new BackgroundFill(AppTheme.CONTENT_BG, null, null)));
+        setPadding(new Insets(10));
 
-        add(AppTheme.createPanelHeader("  Summary Report"), BorderLayout.NORTH);
-        add(buildBody(), BorderLayout.CENTER);
+        getChildren().addAll(AppTheme.createPanelHeader("  Summary Report"), buildBody());
     }
 
-    private JPanel buildBody() {
-        JPanel body = new JPanel(new BorderLayout());
-        body.setBackground(AppTheme.CONTENT_BG);
-        body.setBorder(BorderFactory.createEmptyBorder(14, 20, 14, 20));
+    private VBox buildBody() {
+        VBox body = new VBox(10);
+        body.setBackground(new Background(new BackgroundFill(AppTheme.CONTENT_BG, null, null)));
+        body.setPadding(new Insets(14, 20, 14, 20));
 
         // ---- Toolbar ----
-        JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 8));
-        toolbar.setBackground(AppTheme.CONTENT_BG);
+        HBox toolbar = new HBox(10);
+        toolbar.setBackground(new Background(new BackgroundFill(AppTheme.CONTENT_BG, null, null)));
 
-        JButton btnRefresh = AppTheme.accentButton("Generate Report");
-        // CONCEPT: LAMBDA ActionListener
-        btnRefresh.addActionListener(e -> refresh());
+        Button btnRefresh = AppTheme.accentButton("Generate Report");
+        btnRefresh.setOnAction(e -> refresh());
 
-        totalLabel = new JLabel();
+        totalLabel = new Label();
         totalLabel.setFont(AppTheme.FONT_BODY);
-        totalLabel.setForeground(AppTheme.TEXT_MUTED);
+        totalLabel.setTextFill(AppTheme.TEXT_MUTED);
 
-        toolbar.add(btnRefresh);
-        toolbar.add(Box.createHorizontalStrut(20));
-        toolbar.add(totalLabel);
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        // ---- Report display (JTextArea in JScrollPane) ----
-        // CONCEPT: JTextArea -- multi-line read-only text display
+        toolbar.getChildren().addAll(btnRefresh, spacer, totalLabel);
+
+        // ---- Report display (TextArea) ----
+        // CONCEPT: TextArea -- multi-line read-only text display
         // setFont(FONT_MONO) uses a monospace font so columns align perfectly
-        reportArea = new JTextArea();
+        reportArea = new TextArea();
         reportArea.setFont(AppTheme.FONT_MONO);
         reportArea.setEditable(false);
-        reportArea.setBackground(new Color(22, 30, 46));    // Dark code-editor style
-        reportArea.setForeground(new Color(180, 220, 255)); // Light blue text
-        reportArea.setCaretColor(Color.WHITE);
-        reportArea.setBorder(BorderFactory.createEmptyBorder(14, 16, 14, 16));
-        reportArea.setLineWrap(false); // Don't wrap -- preserve column alignment
+        reportArea.setStyle("-fx-control-inner-background: #161e2e; -fx-text-fill: #b4dcff;");
+        reportArea.setWrapText(false);
 
-        JScrollPane scroll = new JScrollPane(reportArea);
-        scroll.setBorder(BorderFactory.createLineBorder(new Color(50, 70, 100), 1));
+        ScrollPane scroll = new ScrollPane(reportArea);
+        scroll.setStyle("-fx-border-color: #324664; -fx-border-width: 1;");
 
-        body.add(toolbar, BorderLayout.NORTH);
-        body.add(scroll,  BorderLayout.CENTER);
+        body.getChildren().addAll(toolbar, scroll);
+        VBox.setVgrow(scroll, Priority.ALWAYS);
 
         return body;
     }
@@ -88,10 +88,10 @@ public class ReportPanel extends JPanel {
         // CONCEPT: METHOD CALL with RETURN TYPE String
         String report = manager.generateSummaryReport();
         reportArea.setText(report);
-        reportArea.setCaretPosition(0); // Scroll to top
+        reportArea.positionCaret(0); // Scroll to top
 
         int count = manager.getShipmentCount();
         totalLabel.setText("Active shipments: " + count
-            + "   |   Total ever created: " + models.Shipment.getTotalShipmentsCreated());
+            + "   |   Total ever created: " + Shipment.getTotalShipmentsCreated());
     }
 }

@@ -2,26 +2,27 @@ package gui;
 
 import services.LogisticsManager;
 
-import javax.swing.*;
-import java.awt.*;
+import javafx.geometry.Insets;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
 
 // ============================================================
-// CONCEPT: INHERITANCE -- UpdateStatusPanel EXTENDS JPanel
+// CONCEPT: INHERITANCE -- UpdateStatusPanel EXTENDS VBox
 //
 // Demonstrates:
-//   - JComboBox (dropdown) for selecting from fixed options
+//   - ComboBox (dropdown) for selecting from fixed options
 //   - boolean RETURN TYPE from updateShipmentStatus()
 //   - Setter method (setStatus) respecting Encapsulation
 //   - Dynamic UI feedback (colored result label)
 // ============================================================
-public class UpdateStatusPanel extends JPanel {
+public class UpdateStatusPanel extends VBox {
 
     private final LogisticsManager manager;
     private final MainWindow       mainWindow;
 
-    private JTextField    txtId;
-    private JComboBox<String> cboStatus;
-    private JLabel        lblResult;
+    private TextField    txtId;
+    private ComboBox<String> cboStatus;
+    private Label        lblResult;
 
     // CONCEPT: STATIC FINAL -- the valid status options
     private static final String[] STATUS_OPTIONS = {"Pending", "In Transit", "Delivered"};
@@ -29,87 +30,76 @@ public class UpdateStatusPanel extends JPanel {
     public UpdateStatusPanel(LogisticsManager manager, MainWindow mainWindow) {
         this.manager    = manager;
         this.mainWindow = mainWindow;
-        setLayout(new BorderLayout());
-        setBackground(AppTheme.CONTENT_BG);
+        setSpacing(10);
+        setBackground(new Background(new BackgroundFill(AppTheme.CONTENT_BG, null, null)));
+        setPadding(new Insets(10));
 
-        add(AppTheme.createPanelHeader("  Update Shipment Status"), BorderLayout.NORTH);
-        add(buildBody(), BorderLayout.CENTER);
+        getChildren().addAll(AppTheme.createPanelHeader("  Update Shipment Status"), buildBody());
     }
 
-    private JPanel buildBody() {
-        JPanel body = new JPanel();
-        body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
-        body.setBackground(AppTheme.CONTENT_BG);
-        body.setBorder(BorderFactory.createEmptyBorder(30, 60, 20, 60));
+    private VBox buildBody() {
+        VBox body = new VBox(10);
+        body.setBackground(new Background(new BackgroundFill(AppTheme.CONTENT_BG, null, null)));
+        body.setPadding(new Insets(30, 60, 20, 60));
 
         // ---- Card ----
-        JPanel card = new JPanel(new GridBagLayout());
-        card.setBackground(AppTheme.CARD_BG);
+        GridPane card = new GridPane();
+        card.setBackground(new Background(new BackgroundFill(AppTheme.CARD_BG, null, null)));
         card.setBorder(AppTheme.cardBorder());
-
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets  = new Insets(10, 10, 10, 10);
-        gbc.fill    = GridBagConstraints.HORIZONTAL;
-        gbc.anchor  = GridBagConstraints.WEST;
+        card.setHgap(10);
+        card.setVgap(10);
+        card.setPadding(new Insets(10));
 
         // --- Row 0: Tracking ID ---
-        JLabel lblId = new JLabel("Tracking ID:");
+        Label lblId = new Label("Tracking ID:");
         lblId.setFont(AppTheme.FONT_LABEL);
-        lblId.setForeground(AppTheme.TEXT_DARK);
+        lblId.setTextFill(AppTheme.TEXT_DARK);
 
         txtId = AppTheme.inputField();
-        txtId.setPreferredSize(new Dimension(300, 34));
-        txtId.setToolTipText("e.g. AIR-0001 or GND-0002");
+        txtId.setPrefWidth(300);
 
-        gbc.gridx = 0; gbc.gridy = 0; gbc.weightx = 0;
-        card.add(lblId, gbc);
-        gbc.gridx = 1; gbc.weightx = 1.0;
-        card.add(txtId, gbc);
+        card.add(lblId, 0, 0);
+        card.add(txtId, 1, 0);
 
-        // --- Row 1: New Status (JComboBox) ---
-        JLabel lblStatus = new JLabel("New Status:");
+        // --- Row 1: New Status (ComboBox) ---
+        Label lblStatus = new Label("New Status:");
         lblStatus.setFont(AppTheme.FONT_LABEL);
-        lblStatus.setForeground(AppTheme.TEXT_DARK);
+        lblStatus.setTextFill(AppTheme.TEXT_DARK);
 
-        // CONCEPT: JComboBox -- a dropdown menu for selecting one option from a list
-        // We pass the STATUS_OPTIONS string array to populate it.
-        cboStatus = new JComboBox<>(STATUS_OPTIONS);
-        cboStatus.setFont(AppTheme.FONT_BODY);
-        cboStatus.setPreferredSize(new Dimension(300, 34));
+        // CONCEPT: ComboBox -- a dropdown menu for selecting one option from a list
+        cboStatus = new ComboBox<>();
+        for (String s : STATUS_OPTIONS) {
+            cboStatus.getItems().add(s);
+        }
+        cboStatus.setStyle("-fx-font: 12 'Segoe UI';");
+        cboStatus.setPrefWidth(300);
+        cboStatus.getSelectionModel().selectFirst();
 
-        gbc.gridx = 0; gbc.gridy = 1; gbc.weightx = 0;
-        card.add(lblStatus, gbc);
-        gbc.gridx = 1; gbc.weightx = 1.0;
-        card.add(cboStatus, gbc);
+        card.add(lblStatus, 0, 1);
+        card.add(cboStatus, 1, 1);
 
         // --- Row 2: Update Button ---
-        JButton btnUpdate = AppTheme.accentButton("Update Status");
-        btnUpdate.setPreferredSize(new Dimension(180, 42));
-        // CONCEPT: LAMBDA ActionListener
-        btnUpdate.addActionListener(e -> handleUpdate());
+        Button btnUpdate = AppTheme.accentButton("Update Status");
+        btnUpdate.setPrefWidth(180);
+        btnUpdate.setOnAction(e -> handleUpdate());
 
-        gbc.gridx = 1; gbc.gridy = 2;
-        card.add(btnUpdate, gbc);
+        card.add(btnUpdate, 1, 2);
 
         // --- Row 3: Result label (shown after update attempt) ---
-        lblResult = new JLabel(" ");
+        lblResult = new Label(" ");
         lblResult.setFont(AppTheme.FONT_BODY);
 
-        gbc.gridx = 0; gbc.gridy = 3; gbc.gridwidth = 2;
-        card.add(lblResult, gbc);
+        GridPane.setColumnSpan(lblResult, 2);
+        card.add(lblResult, 0, 3);
 
         // ---- Info tip below card ----
-        JLabel tip = new JLabel("Tip: Status flow is  Pending  →  In Transit  →  Delivered");
+        Label tip = new Label("Tip: Status flow is  Pending  →  In Transit  →  Delivered");
         tip.setFont(AppTheme.FONT_SMALL);
-        tip.setForeground(AppTheme.TEXT_MUTED);
-        tip.setAlignmentX(Component.LEFT_ALIGNMENT);
+        tip.setTextFill(AppTheme.TEXT_MUTED);
 
-        card.setMaximumSize(new Dimension(700, 280));
-        card.setAlignmentX(Component.LEFT_ALIGNMENT);
+        card.setMaxWidth(700);
 
-        body.add(card);
-        body.add(Box.createVerticalStrut(14));
-        body.add(tip);
+        body.getChildren().addAll(card, tip);
 
         return body;
     }
@@ -126,10 +116,10 @@ public class UpdateStatusPanel extends JPanel {
     // ============================================================
     private void handleUpdate() {
         String id        = txtId.getText().trim();
-        String newStatus = (String) cboStatus.getSelectedItem(); // Cast Object → String
+        String newStatus = cboStatus.getSelectionModel().getSelectedItem();
 
         if (id.isEmpty()) {
-            lblResult.setForeground(AppTheme.STATUS_PENDING);
+            lblResult.setTextFill(AppTheme.STATUS_PENDING);
             lblResult.setText("Please enter a Tracking ID first.");
             return;
         }
@@ -139,13 +129,13 @@ public class UpdateStatusPanel extends JPanel {
 
         if (success) {
             // Green feedback for success
-            lblResult.setForeground(AppTheme.STATUS_DELIVERED);
+            lblResult.setTextFill(AppTheme.STATUS_DELIVERED);
             lblResult.setText("Status updated to '" + newStatus + "' for shipment: " + id.toUpperCase());
             mainWindow.updateStatus("Status updated: [" + id.toUpperCase() + "] → " + newStatus);
             txtId.setText(""); // Clear field after success
         } else {
             // Orange/warning feedback for not found
-            lblResult.setForeground(AppTheme.STATUS_PENDING);
+            lblResult.setTextFill(AppTheme.STATUS_PENDING);
             lblResult.setText("Shipment '" + id + "' not found. Check the Tracking ID.");
         }
     }

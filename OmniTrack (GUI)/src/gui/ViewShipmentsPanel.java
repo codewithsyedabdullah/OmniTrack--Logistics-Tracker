@@ -3,38 +3,71 @@ package gui;
 import models.Shipment;
 import services.LogisticsManager;
 
-import javax.swing.*;
-import javax.swing.table.*;
-import java.awt.*;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.geometry.Insets;
+import javafx.scene.control.*;
+import javafx.scene.control.cell.PropertyValueFactory;
+import javafx.scene.layout.*;
+import javafx.scene.paint.Color;
 import java.util.ArrayList;
 
 // ============================================================
-// CONCEPT: INHERITANCE -- ViewShipmentsPanel EXTENDS JPanel
-// We extend JPanel so this can be placed inside any container
-// (specifically the CardLayout in MainWindow).
+// CONCEPT: INHERITANCE -- ViewShipmentsPanel EXTENDS VBox
+// We extend VBox so this can be placed inside any container
+// (specifically the StackPane in MainWindow).
 //
 // This panel demonstrates:
-//   - JTable + DefaultTableModel (displaying ArrayList data in rows)
-//   - Custom TableCellRenderer (color-coding the Status column)
+//   - TableView + ObservableList (displaying ArrayList data in rows)
+//   - Custom TableCell (color-coding the Status column)
 //   - POLYMORPHISM: calling getClass().getSimpleName() on Shipment
 //     objects returns "AirShipment" or "GroundShipment" at runtime
 // ============================================================
-public class ViewShipmentsPanel extends JPanel {
+public class ViewShipmentsPanel extends VBox {
+
+    // Simple data class for TableView
+    class ShipmentRow {
+        private final String index;
+        private final String trackingId;
+        private final String type;
+        private final String sender;
+        private final String receiver;
+        private final String destination;
+        private final String weight;
+        private final String status;
+        private final String cost;
+
+        public ShipmentRow(String index, String trackingId, String type, String sender, String receiver, String destination, String weight, String status, String cost) {
+            this.index = index;
+            this.trackingId = trackingId;
+            this.type = type;
+            this.sender = sender;
+            this.receiver = receiver;
+            this.destination = destination;
+            this.weight = weight;
+            this.status = status;
+            this.cost = cost;
+        }
+
+        public String getIndex() { return index; }
+        public String getTrackingId() { return trackingId; }
+        public String getType() { return type; }
+        public String getSender() { return sender; }
+        public String getReceiver() { return receiver; }
+        public String getDestination() { return destination; }
+        public String getWeight() { return weight; }
+        public String getStatus() { return status; }
+        public String getCost() { return cost; }
+    }
 
     // CONCEPT: ENCAPSULATION -- private references to data and UI
     private final LogisticsManager manager;
     private final MainWindow       mainWindow;
 
-    // JTable requires a DefaultTableModel as its data source
-    private DefaultTableModel tableModel;
-    private JTable            table;
-    private JLabel            countLabel;
-
-    // Column headers for the table
-    private static final String[] COLUMNS = {
-        "#", "Tracking ID", "Type", "Sender", "Receiver",
-        "Destination", "Weight (kg)", "Status", "Cost ($)"
-    };
+    // TableView requires an ObservableList as its data source
+    private ObservableList<ShipmentRow> tableData;
+    private TableView<ShipmentRow> table;
+    private Label countLabel;
 
     // ============================================================
     // CONCEPT: CONSTRUCTOR with parameters
@@ -43,151 +76,144 @@ public class ViewShipmentsPanel extends JPanel {
         this.manager    = manager;
         this.mainWindow = mainWindow;
 
-        // CONCEPT: LAYOUT MANAGER -- BorderLayout for this panel
-        setLayout(new BorderLayout());
-        setBackground(AppTheme.CONTENT_BG);
+        // CONCEPT: LAYOUT MANAGER -- VBox for this panel
+        setSpacing(10);
+        setBackground(new Background(new BackgroundFill(AppTheme.CONTENT_BG, null, null)));
+        setPadding(new Insets(10));
 
-        add(buildHeader(),  BorderLayout.NORTH);
-        add(buildTable(),   BorderLayout.CENTER);
-        add(buildToolbar(), BorderLayout.SOUTH);
+        getChildren().addAll(buildHeader(), buildTable(), buildToolbar());
     }
 
     // ---- HEADER BAR ----
-    private JPanel buildHeader() {
-        JPanel header = AppTheme.createPanelHeader("  View All Shipments");
-        countLabel = new JLabel("Loading...");
+    private HBox buildHeader() {
+        HBox header = AppTheme.createPanelHeader("  View All Shipments");
+        countLabel = new Label("Loading...");
         countLabel.setFont(AppTheme.FONT_BODY);
-        countLabel.setForeground(AppTheme.TEXT_MUTED);
-        countLabel.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 20));
-        header.setLayout(new BorderLayout());
-        JLabel title = new JLabel("  View All Shipments");
-        title.setFont(AppTheme.FONT_PANEL_HEAD);
-        title.setForeground(AppTheme.TEXT_LIGHT);
-        header.add(title,      BorderLayout.WEST);
-        header.add(countLabel, BorderLayout.EAST);
-        header.setPreferredSize(new Dimension(0, 55));
+        countLabel.setTextFill(AppTheme.TEXT_MUTED);
+        countLabel.setPadding(new Insets(0, 20, 0, 0));
+        header.setPrefHeight(55);
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        header.getChildren().addAll(spacer, countLabel);
         return header;
     }
 
-    // ---- JTABLE ----
-    private JScrollPane buildTable() {
-        // CONCEPT: DefaultTableModel -- holds the table data as a 2D Object array
-        // The 'false' in the anonymous override makes all cells NON-EDITABLE
-        // (user cannot click and edit values in-place).
-        tableModel = new DefaultTableModel(COLUMNS, 0) {
+    // ---- TABLEVIEW ----
+    private ScrollPane buildTable() {
+        tableData = FXCollections.observableArrayList();
+        table = new TableView<>(tableData);
+        table.setEditable(false);
+        table.setPrefHeight(400);
+
+        // Create columns
+        TableColumn<ShipmentRow, String> colIndex = new TableColumn<>("#");
+        colIndex.setCellValueFactory(new PropertyValueFactory<>("index"));
+        colIndex.setPrefWidth(40);
+        colIndex.setStyle("-fx-alignment: CENTER;");
+
+        TableColumn<ShipmentRow, String> colTrackingId = new TableColumn<>("Tracking ID");
+        colTrackingId.setCellValueFactory(new PropertyValueFactory<>("trackingId"));
+        colTrackingId.setPrefWidth(100);
+
+        TableColumn<ShipmentRow, String> colType = new TableColumn<>("Type");
+        colType.setCellValueFactory(new PropertyValueFactory<>("type"));
+        colType.setPrefWidth(110);
+
+        TableColumn<ShipmentRow, String> colSender = new TableColumn<>("Sender");
+        colSender.setCellValueFactory(new PropertyValueFactory<>("sender"));
+        colSender.setPrefWidth(120);
+
+        TableColumn<ShipmentRow, String> colReceiver = new TableColumn<>("Receiver");
+        colReceiver.setCellValueFactory(new PropertyValueFactory<>("receiver"));
+        colReceiver.setPrefWidth(120);
+
+        TableColumn<ShipmentRow, String> colDestination = new TableColumn<>("Destination");
+        colDestination.setCellValueFactory(new PropertyValueFactory<>("destination"));
+        colDestination.setPrefWidth(120);
+
+        TableColumn<ShipmentRow, String> colWeight = new TableColumn<>("Weight (kg)");
+        colWeight.setCellValueFactory(new PropertyValueFactory<>("weight"));
+        colWeight.setPrefWidth(85);
+        colWeight.setStyle("-fx-alignment: CENTER;");
+
+        TableColumn<ShipmentRow, String> colStatus = new TableColumn<>("Status");
+        colStatus.setCellValueFactory(new PropertyValueFactory<>("status"));
+        colStatus.setPrefWidth(95);
+        colStatus.setCellFactory(column -> new TableCell<ShipmentRow, String>() {
             @Override
-            public boolean isCellEditable(int row, int col) {
-                return false; // Read-only table
-            }
-        };
-
-        table = new JTable(tableModel);
-        table.setFont(AppTheme.FONT_BODY);
-        table.setRowHeight(30);
-        table.setShowGrid(false);
-        table.setIntercellSpacing(new Dimension(0, 0));
-        table.setSelectionBackground(new Color(200, 220, 255));
-        table.setSelectionForeground(AppTheme.TEXT_DARK);
-        table.setAutoResizeMode(JTable.AUTO_RESIZE_SUBSEQUENT_COLUMNS);
-
-        // Style the header row
-        JTableHeader headerRow = table.getTableHeader();
-        headerRow.setFont(AppTheme.FONT_LABEL);
-        headerRow.setBackground(AppTheme.TABLE_HEADER);
-        headerRow.setForeground(AppTheme.TEXT_LIGHT);
-        headerRow.setPreferredSize(new Dimension(0, 36));
-        headerRow.setReorderingAllowed(false);
-
-        // Set column widths
-        int[] widths = { 40, 100, 110, 120, 120, 120, 85, 95, 85 };
-        for (int i = 0; i < widths.length; i++) {
-            table.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
-        }
-
-        // ============================================================
-        // CONCEPT: CUSTOM TableCellRenderer (Anonymous Inner Class)
-        // A renderer controls how each cell looks when drawn on screen.
-        // We override getTableCellRendererComponent() to:
-        //   1. Alternate row background colors (stripe effect)
-        //   2. Color the "Status" column (col 7) based on its value
-        // ============================================================
-        DefaultTableCellRenderer stripeRenderer = new DefaultTableCellRenderer() {
-            @Override
-            public Component getTableCellRendererComponent(
-                    JTable tbl, Object value, boolean isSelected,
-                    boolean hasFocus, int row, int col) {
-
-                super.getTableCellRendererComponent(tbl, value, isSelected, hasFocus, row, col);
-
-                // CONCEPT: if-else for alternating row colors
-                if (!isSelected) {
-                    // CONCEPT: TERNARY OPERATOR -- even rows = white, odd rows = light blue
-                    setBackground(row % 2 == 0 ? AppTheme.TABLE_EVEN_ROW : AppTheme.TABLE_ODD_ROW);
-                    setForeground(AppTheme.TEXT_DARK);
-                }
-
-                // CONCEPT: SWITCH on column index -- color-code the Status column
-                if (col == 7 && value != null) {
-                    String status = value.toString();
-                    switch (status) {
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                    setStyle("");
+                } else {
+                    setText(item);
+                    setFont(AppTheme.FONT_BODY);
+                    switch (item) {
                         case "Pending":
-                            setForeground(AppTheme.STATUS_PENDING);
-                            setFont(AppTheme.FONT_LABEL);
+                            setTextFill(AppTheme.STATUS_PENDING);
                             break;
                         case "In Transit":
-                            setForeground(AppTheme.STATUS_TRANSIT);
-                            setFont(AppTheme.FONT_LABEL);
+                            setTextFill(AppTheme.STATUS_TRANSIT);
                             break;
                         case "Delivered":
-                            setForeground(AppTheme.STATUS_DELIVERED);
-                            setFont(AppTheme.FONT_LABEL);
+                            setTextFill(AppTheme.STATUS_DELIVERED);
                             break;
                         default:
-                            setFont(AppTheme.FONT_BODY);
+                            setTextFill(AppTheme.TEXT_DARK);
                     }
-                } else {
-                    setFont(AppTheme.FONT_BODY);
                 }
-
-                setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10));
-                setHorizontalAlignment(col == 0 || col == 6 || col == 8
-                    ? SwingConstants.CENTER : SwingConstants.LEFT);
-                return this;
             }
-        };
+        });
 
-        // Apply the custom renderer to ALL columns
-        for (int i = 0; i < COLUMNS.length; i++) {
-            table.getColumnModel().getColumn(i).setCellRenderer(stripeRenderer);
-        }
+        TableColumn<ShipmentRow, String> colCost = new TableColumn<>("Cost ($)");
+        colCost.setCellValueFactory(new PropertyValueFactory<>("cost"));
+        colCost.setPrefWidth(85);
+        colCost.setStyle("-fx-alignment: CENTER;");
 
-        JScrollPane scroll = new JScrollPane(table);
-        scroll.setBorder(BorderFactory.createEmptyBorder(10, 10, 0, 10));
-        scroll.getViewport().setBackground(AppTheme.CONTENT_BG);
+        table.getColumns().addAll(colIndex, colTrackingId, colType, colSender, colReceiver, colDestination, colWeight, colStatus, colCost);
+
+        // Row factory for alternating colors
+        table.setRowFactory(tv -> new TableRow<ShipmentRow>() {
+            @Override
+            protected void updateItem(ShipmentRow item, boolean empty) {
+                super.updateItem(item, empty);
+                if (getIndex() % 2 == 0) {
+                    setStyle("-fx-background-color: " + toRgbString(AppTheme.TABLE_EVEN_ROW) + ";");
+                } else {
+                    setStyle("-fx-background-color: " + toRgbString(AppTheme.TABLE_ODD_ROW) + ";");
+                }
+            }
+        });
+
+        ScrollPane scroll = new ScrollPane(table);
+        scroll.setFitToWidth(true);
+        scroll.setPadding(new Insets(10, 10, 0, 10));
         return scroll;
     }
 
+    private String toRgbString(Color color) {
+        return String.format("rgb(%d,%d,%d)", (int)(color.getRed()*255), (int)(color.getGreen()*255), (int)(color.getBlue()*255));
+    }
+
     // ---- TOOLBAR (Refresh + Sort) ----
-    private JPanel buildToolbar() {
-        JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 8));
-        bar.setBackground(AppTheme.CONTENT_BG);
-        bar.setBorder(BorderFactory.createEmptyBorder(0, 10, 8, 10));
+    private HBox buildToolbar() {
+        HBox bar = new HBox(10);
+        bar.setPadding(new Insets(0, 10, 8, 10));
+        bar.setBackground(new Background(new BackgroundFill(AppTheme.CONTENT_BG, null, null)));
 
-        JButton btnRefresh = AppTheme.accentButton("Refresh");
-        JButton btnSort    = AppTheme.accentButton("Sort by Weight");
+        Button btnRefresh = AppTheme.accentButton("Refresh");
+        Button btnSort    = AppTheme.accentButton("Sort by Weight");
 
-        // CONCEPT: LAMBDA ACTION LISTENER
-        btnRefresh.addActionListener(e -> refresh());
+        btnRefresh.setOnAction(e -> refresh());
 
-        btnSort.addActionListener(e -> {
-            // CONCEPT: LAMBDA used inside sortByWeight() in manager
+        btnSort.setOnAction(e -> {
             manager.sortByWeight();
             refresh();
             mainWindow.updateStatus("Shipments sorted by weight (lightest first).");
         });
 
-        bar.add(btnRefresh);
-        bar.add(btnSort);
+        bar.getChildren().addAll(btnRefresh, btnSort);
         return bar;
     }
 
@@ -197,13 +223,13 @@ public class ViewShipmentsPanel extends JPanel {
     // and after any add/update operation.
     //
     // CONCEPT: FOR-EACH LOOP -- iterates ArrayList<Shipment> and
-    // adds each row to the DefaultTableModel.
+    // adds each row to the ObservableList.
     // CONCEPT: POLYMORPHISM -- getClass().getSimpleName() returns the
     // actual subclass name ("AirShipment"/"GroundShipment") at runtime.
     // ============================================================
     public void refresh() {
         // Clear all current rows
-        tableModel.setRowCount(0);
+        tableData.clear();
 
         // CONCEPT: getAllShipments() returns defensive copy of ArrayList
         ArrayList<Shipment> all = manager.getAllShipments();
@@ -214,8 +240,8 @@ public class ViewShipmentsPanel extends JPanel {
 
             // CONCEPT: POLYMORPHISM -- s.calculateShippingCost() calls
             // the overridden version in AirShipment or GroundShipment
-            Object[] row = {
-                i + 1,
+            ShipmentRow row = new ShipmentRow(
+                String.valueOf(i + 1),
                 s.getTrackingId(),
                 s.getClass().getSimpleName().replace("Shipment", ""), // "Air" or "Ground"
                 s.getSenderName(),
@@ -224,8 +250,8 @@ public class ViewShipmentsPanel extends JPanel {
                 String.format("%.2f", s.getWeightKg()),
                 s.getStatus(),
                 String.format("%.2f", s.calculateShippingCost())
-            };
-            tableModel.addRow(row);
+            );
+            tableData.add(row);
         }
 
         countLabel.setText(all.size() + " shipment(s)   ");

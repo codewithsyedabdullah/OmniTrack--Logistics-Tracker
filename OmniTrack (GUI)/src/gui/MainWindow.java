@@ -2,30 +2,33 @@ package gui;
 
 import services.LogisticsManager;
 
-import javax.swing.*;
-import java.awt.*;
-import java.awt.event.*;
+import javafx.geometry.Insets;
+import javafx.scene.Scene;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
+import javafx.stage.Stage;
+import javafx.application.Platform;
 
 // ============================================================
-// CONCEPT: INHERITANCE -- MainWindow EXTENDS JFrame
-// By extending JFrame, MainWindow IS a window. We get all window
-// functionality (title bar, minimize/close buttons, resize) for free.
+// CONCEPT: MainWindow creates the main JavaFX scene
+// We create a Stage with a Scene containing a BorderPane.
+// We get all window functionality (title bar, minimize/close buttons, resize) for free.
 // We only override/add the things specific to OmniTrack.
 //
 // CONCEPT: ENCAPSULATION -- private fields for all child panels
 // and the shared LogisticsManager reference. External code only
 // calls showCard() and updateStatus().
 // ============================================================
-public class MainWindow extends JFrame {
+public class MainWindow {
 
     // CONCEPT: ENCAPSULATION -- all fields are private
     private final LogisticsManager manager;
-    private CardLayout cardLayout;       // Controls which panel is visible
-    private JPanel    contentArea;       // The right-side content region
-    private JLabel    statusLabel;       // Bottom status bar message
-    private JLabel    countLabel;        // Bottom shipment count
+    private BorderPane root;       // Main layout: left sidebar, center content, bottom status
+    private StackPane contentArea; // The right-side content region for switching panels
+    private Label statusLabel;     // Bottom status bar message
+    private Label countLabel;      // Bottom shipment count
 
-    // CONCEPT: STATIC FINAL STRINGS -- constants for CardLayout panel names
+    // CONCEPT: STATIC FINAL STRINGS -- constants for panel names
     // Using constants prevents typos (e.g., "VIW" vs "VIEW")
     public static final String CARD_VIEW   = "VIEW";
     public static final String CARD_ADD    = "ADD";
@@ -42,142 +45,126 @@ public class MainWindow extends JFrame {
 
     // ============================================================
     // CONCEPT: CONSTRUCTOR -- sets up the entire window
-    // Calls super() implicitly (JFrame no-arg constructor).
     // ============================================================
     public MainWindow() {
         // CONCEPT: OBJECT CREATION of service layer
         // LogisticsManager constructor loads logistics.dat automatically
         manager = new LogisticsManager();
 
-        // --- JFrame configuration ---
-        setTitle("OmniTrack: Logistics Tracker  v1.0");
-        setSize(AppTheme.WINDOW_WIDTH, AppTheme.WINDOW_HEIGHT);
-        setMinimumSize(new Dimension(900, 600));
-        setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE); // We handle close ourselves
-        setLocationRelativeTo(null); // Center on screen
-
-        // CONCEPT: LAYOUT MANAGER -- BorderLayout divides window into 5 zones
-        // We only use WEST (sidebar), CENTER (content), SOUTH (status bar)
-        setLayout(new BorderLayout());
-        getContentPane().setBackground(AppTheme.CONTENT_BG);
-
-        // Build and add each region
-        add(buildSidebar(),     BorderLayout.WEST);
-        add(buildContentArea(), BorderLayout.CENTER);
-        add(buildStatusBar(),   BorderLayout.SOUTH);
-
-        // ============================================================
-        // CONCEPT: ANONYMOUS INNER CLASS (WindowAdapter)
-        // WindowAdapter is an abstract class implementing WindowListener.
-        // We override only the method we care about (windowClosing).
-        // ============================================================
-        addWindowListener(new WindowAdapter() {
-            @Override
-            public void windowClosing(WindowEvent e) {
-                // CONCEPT: if-else via JOptionPane dialog
-                int choice = JOptionPane.showConfirmDialog(
-                    MainWindow.this,
-                    "Save all shipment data before closing?",
-                    "Exit OmniTrack",
-                    JOptionPane.YES_NO_CANCEL_OPTION,
-                    JOptionPane.QUESTION_MESSAGE
-                );
-
-                if (choice == JOptionPane.YES_OPTION) {
-                    manager.saveToFile();
-                    System.exit(0);
-                } else if (choice == JOptionPane.NO_OPTION) {
-                    System.exit(0);
-                }
-                // CANCEL: do nothing -- keep the window open
-            }
-        });
+        // Build the main layout
+        root = new BorderPane();
+        root.setLeft(buildSidebar());
+        root.setCenter(buildContentArea());
+        root.setBottom(buildStatusBar());
+        root.setBackground(new Background(new BackgroundFill(AppTheme.CONTENT_BG, null, null)));
 
         // Show the View All panel by default when window opens
         showCard(CARD_VIEW);
         updateStatus("Welcome to OmniTrack! Data loaded from logistics.dat");
     }
 
+    public void show(Stage stage) {
+        Scene scene = new Scene(root, AppTheme.WINDOW_WIDTH, AppTheme.WINDOW_HEIGHT);
+        stage.setTitle("OmniTrack: Logistics Tracker  v1.0");
+        stage.setMinWidth(900);
+        stage.setMinHeight(600);
+        stage.setScene(scene);
+
+        // Handle close event
+        stage.setOnCloseRequest(e -> {
+            Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
+            alert.setTitle("Exit OmniTrack");
+            alert.setHeaderText("Save all shipment data before closing?");
+            alert.setContentText("Choose your option.");
+
+            ButtonType saveButton = new ButtonType("Save and Exit");
+            ButtonType exitButton = new ButtonType("Exit without Saving");
+            ButtonType cancelButton = new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE);
+
+            alert.getButtonTypes().setAll(saveButton, exitButton, cancelButton);
+
+            alert.showAndWait().ifPresent(response -> {
+                if (response == saveButton) {
+                    manager.saveToFile();
+                    Platform.exit();
+                } else if (response == exitButton) {
+                    Platform.exit();
+                } else {
+                    e.consume(); // Cancel the close
+                }
+            });
+        });
+
+        stage.show();
+    }
+
     // ============================================================
     // METHOD: buildSidebar
     // Creates the dark left sidebar with the logo and nav buttons.
     //
-    // CONCEPT: BoxLayout(Y_AXIS) -- stacks components top-to-bottom
-    // Box.createVerticalStrut(n) -- adds rigid n-pixel spacing
-    // Box.createVerticalGlue()   -- expands to fill remaining space
-    //   (pushes Save button to the bottom of the sidebar)
+    // CONCEPT: VBox -- stacks components top-to-bottom
+    // Region for spacing, VBox.setVgrow for expanding space
     // ============================================================
-    private JPanel buildSidebar() {
-        JPanel sidebar = new JPanel();
-        sidebar.setBackground(AppTheme.SIDEBAR_BG);
-        sidebar.setPreferredSize(new Dimension(AppTheme.SIDEBAR_WIDTH, 0));
-        sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
+    private VBox buildSidebar() {
+        VBox sidebar = new VBox();
+        sidebar.setBackground(new Background(new BackgroundFill(AppTheme.SIDEBAR_BG, null, null)));
+        sidebar.setPrefWidth(AppTheme.SIDEBAR_WIDTH);
+        sidebar.setSpacing(12);
+        sidebar.setPadding(new Insets(12, 0, 12, 0));
 
         // --- Logo panel at top of sidebar ---
-        JPanel logoArea = new JPanel();
-        logoArea.setBackground(AppTheme.ACCENT_DARK);
-        logoArea.setMaximumSize(new Dimension(Integer.MAX_VALUE, 90));
-        logoArea.setPreferredSize(new Dimension(AppTheme.SIDEBAR_WIDTH, 90));
-        logoArea.setLayout(new BoxLayout(logoArea, BoxLayout.Y_AXIS));
-        logoArea.setBorder(BorderFactory.createEmptyBorder(14, 16, 10, 16));
+        VBox logoArea = new VBox();
+        logoArea.setBackground(new Background(new BackgroundFill(AppTheme.ACCENT_DARK, null, null)));
+        logoArea.setPrefSize(AppTheme.SIDEBAR_WIDTH, 90);
+        logoArea.setPadding(new Insets(14, 16, 10, 16));
+        logoArea.setAlignment(javafx.geometry.Pos.CENTER);
 
-        JLabel title = new JLabel("OmniTrack");
+        Label title = new Label("OmniTrack");
         title.setFont(AppTheme.FONT_TITLE);
-        title.setForeground(AppTheme.TEXT_LIGHT);
-        title.setAlignmentX(Component.LEFT_ALIGNMENT);
+        title.setTextFill(AppTheme.TEXT_LIGHT);
 
-        JLabel subtitle = new JLabel("Logistics Tracker");
+        Label subtitle = new Label("Logistics Tracker");
         subtitle.setFont(AppTheme.FONT_SUBTITLE);
-        subtitle.setForeground(AppTheme.TEXT_MUTED);
-        subtitle.setAlignmentX(Component.LEFT_ALIGNMENT);
+        subtitle.setTextFill(AppTheme.TEXT_MUTED);
 
-        logoArea.add(title);
-        logoArea.add(Box.createVerticalStrut(2));
-        logoArea.add(subtitle);
+        logoArea.getChildren().addAll(title, subtitle);
 
         // --- Nav buttons (each calls showCard with a card name) ---
-        JButton btnView   = makeNavBtn("  = View All Shipments",   CARD_VIEW);
-        JButton btnAdd    = makeNavBtn("  + Add New Shipment",      CARD_ADD);
-        JButton btnSearch = makeNavBtn("  ? Search by ID",          CARD_SEARCH);
-        JButton btnUpdate = makeNavBtn("  ~ Update Status",         CARD_UPDATE);
-        JButton btnReport = makeNavBtn("  % Summary Report",        CARD_REPORT);
+        Button btnView   = makeNavBtn("  = View All Shipments",   CARD_VIEW);
+        Button btnAdd    = makeNavBtn("  + Add New Shipment",      CARD_ADD);
+        Button btnSearch = makeNavBtn("  ? Search by ID",          CARD_SEARCH);
+        Button btnUpdate = makeNavBtn("  ~ Update Status",         CARD_UPDATE);
+        Button btnReport = makeNavBtn("  % Summary Report",        CARD_REPORT);
 
-        // --- Save button pinned to the bottom via glue ---
-        JButton btnSave = makeNavBtn("  [S] Save Data Now", null);
-        btnSave.addActionListener(e -> {
+        // --- Save button pinned to the bottom via Region ---
+        Button btnSave = makeNavBtn("  [S] Save Data Now", null);
+        btnSave.setOnAction(e -> {
             manager.saveToFile();
             updateStatus("Data saved to logistics.dat successfully.");
-            JOptionPane.showMessageDialog(this,
-                "All " + manager.getShipmentCount() + " shipment(s) saved.",
-                "Saved", JOptionPane.INFORMATION_MESSAGE);
+            Alert alert = new Alert(Alert.AlertType.INFORMATION);
+            alert.setTitle("Saved");
+            alert.setHeaderText("All " + manager.getShipmentCount() + " shipment(s) saved.");
+            alert.showAndWait();
         });
 
-        sidebar.add(logoArea);
-        sidebar.add(Box.createVerticalStrut(12));
-        sidebar.add(btnView);
-        sidebar.add(btnAdd);
-        sidebar.add(btnSearch);
-        sidebar.add(btnUpdate);
-        sidebar.add(btnReport);
-        sidebar.add(Box.createVerticalGlue()); // pushes btnSave to bottom
-        sidebar.add(btnSave);
-        sidebar.add(Box.createVerticalStrut(12));
+        Region spacer = new Region();
+        VBox.setVgrow(spacer, Priority.ALWAYS);
+
+        sidebar.getChildren().addAll(logoArea, btnView, btnAdd, btnSearch, btnUpdate, btnReport, spacer, btnSave);
 
         return sidebar;
     }
 
     // ============================================================
     // METHOD: buildContentArea
-    // Creates the right-side panel with CardLayout.
+    // Creates the right-side panel with StackPane for switching panels.
     //
-    // CONCEPT: CardLayout -- shows ONE panel at a time from a stack.
-    // Like a deck of cards: only the top one is visible.
-    // Calling cardLayout.show(parent, name) flips to that card.
+    // CONCEPT: StackPane -- shows ONE panel at a time from a stack.
+    // We control visibility by setting visible property.
     // ============================================================
-    private JPanel buildContentArea() {
-        cardLayout  = new CardLayout();
-        contentArea = new JPanel(cardLayout);
-        contentArea.setBackground(AppTheme.CONTENT_BG);
+    private StackPane buildContentArea() {
+        contentArea = new StackPane();
+        contentArea.setBackground(new Background(new BackgroundFill(AppTheme.CONTENT_BG, null, null)));
 
         // CONCEPT: OBJECT CREATION -- each panel gets manager reference
         viewPanel   = new ViewShipmentsPanel(manager, this);
@@ -186,12 +173,8 @@ public class MainWindow extends JFrame {
         updatePanel = new UpdateStatusPanel(manager, this);
         reportPanel = new ReportPanel(manager);
 
-        // Add each panel to CardLayout with a name key
-        contentArea.add(viewPanel,   CARD_VIEW);
-        contentArea.add(addPanel,    CARD_ADD);
-        contentArea.add(searchPanel, CARD_SEARCH);
-        contentArea.add(updatePanel, CARD_UPDATE);
-        contentArea.add(reportPanel, CARD_REPORT);
+        // Add each panel to StackPane (cast as Nodes)
+        contentArea.getChildren().addAll((javafx.scene.Node)viewPanel, (javafx.scene.Node)addPanel, (javafx.scene.Node)searchPanel, (javafx.scene.Node)updatePanel, (javafx.scene.Node)reportPanel);
 
         return contentArea;
     }
@@ -200,22 +183,24 @@ public class MainWindow extends JFrame {
     // METHOD: buildStatusBar
     // Creates the thin dark bar at the very bottom of the window.
     // ============================================================
-    private JPanel buildStatusBar() {
-        JPanel bar = new JPanel(new BorderLayout());
-        bar.setBackground(AppTheme.STATUS_BAR_BG);
-        bar.setPreferredSize(new Dimension(0, 28));
-        bar.setBorder(BorderFactory.createEmptyBorder(0, 14, 0, 14));
+    private HBox buildStatusBar() {
+        HBox bar = new HBox();
+        bar.setBackground(new Background(new BackgroundFill(AppTheme.STATUS_BAR_BG, null, null)));
+        bar.setPrefHeight(28);
+        bar.setPadding(new Insets(0, 14, 0, 14));
 
-        statusLabel = new JLabel("Initializing...");
+        statusLabel = new Label("Initializing...");
         statusLabel.setFont(AppTheme.FONT_SMALL);
-        statusLabel.setForeground(AppTheme.TEXT_LIGHT);
+        statusLabel.setTextFill(AppTheme.TEXT_LIGHT);
 
-        countLabel = new JLabel("OmniTrack v1.0");
+        countLabel = new Label("OmniTrack v1.0");
         countLabel.setFont(AppTheme.FONT_SMALL);
-        countLabel.setForeground(AppTheme.TEXT_MUTED);
+        countLabel.setTextFill(AppTheme.TEXT_MUTED);
 
-        bar.add(statusLabel, BorderLayout.WEST);
-        bar.add(countLabel,  BorderLayout.EAST);
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        bar.getChildren().addAll(statusLabel, spacer, countLabel);
         return bar;
     }
 
@@ -223,13 +208,17 @@ public class MainWindow extends JFrame {
     // PUBLIC METHODS -- called by child panels to trigger actions
     // ============================================================
 
-    // Switches the visible card in the CardLayout content area
+    // Switches the visible panel in the StackPane content area
     public void showCard(String cardName) {
-        cardLayout.show(contentArea, cardName);
-        // Refresh the target panel when shown so data is up-to-date
+        // Hide all panels
+        contentArea.getChildren().forEach(node -> node.setVisible(false));
+        // Show the target panel
         switch (cardName) {
-            case CARD_VIEW:   viewPanel.refresh();   break;
-            case CARD_REPORT: reportPanel.refresh(); break;
+            case CARD_VIEW:   viewPanel.setVisible(true); viewPanel.refresh(); break;
+            case CARD_ADD:    addPanel.setVisible(true); break;
+            case CARD_SEARCH: searchPanel.setVisible(true); break;
+            case CARD_UPDATE: updatePanel.setVisible(true); break;
+            case CARD_REPORT: reportPanel.setVisible(true); reportPanel.refresh(); break;
         }
     }
 
@@ -239,42 +228,33 @@ public class MainWindow extends JFrame {
         countLabel.setText("Total Shipments: " + manager.getShipmentCount() + "  |  v1.0");
     }
 
-    // Returns the shared service layer (used by panels after add/update)
-    public LogisticsManager getManager() { return manager; }
+    public BorderPane getRoot() {
+        return root;
+    }
 
     // ============================================================
     // PRIVATE HELPER: makeNavBtn
     // Creates a consistently styled sidebar navigation button.
     //
-    // CONCEPT: MouseAdapter (Anonymous Inner Class)
-    // We add hover highlighting by overriding mouseEntered/mouseExited.
-    // MouseAdapter provides empty implementations for all mouse events
-    // so we only override the two we need.
+    // CONCEPT: Event handlers for hover effect
     // ============================================================
-    private JButton makeNavBtn(String label, String cardName) {
-        JButton btn = new JButton(label);
+    private Button makeNavBtn(String label, String cardName) {
+        Button btn = new Button(label);
         btn.setFont(AppTheme.FONT_NAV_BTN);
-        btn.setForeground(AppTheme.TEXT_LIGHT);
-        btn.setBackground(AppTheme.SIDEBAR_BTN);
-        btn.setBorderPainted(false);
-        btn.setFocusPainted(false);
-        btn.setHorizontalAlignment(SwingConstants.LEFT);
-        btn.setAlignmentX(Component.CENTER_ALIGNMENT);
-        btn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 48));
-        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        btn.setBorder(BorderFactory.createEmptyBorder(0, 16, 0, 8));
+        btn.setTextFill(AppTheme.TEXT_LIGHT);
+        btn.setStyle("-fx-background-color: rgb(30,39,60); -fx-border-color: transparent; -fx-cursor: hand;");
+        btn.setMaxWidth(Double.MAX_VALUE);
+        btn.setPrefHeight(48);
+        btn.setPadding(new Insets(0, 8, 0, 16));
+        btn.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
 
-        // CONCEPT: ANONYMOUS INNER CLASS -- MouseAdapter for hover effect
-        btn.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseEntered(MouseEvent e) { btn.setBackground(AppTheme.ACCENT); }
-            @Override
-            public void mouseExited(MouseEvent e)  { btn.setBackground(AppTheme.SIDEBAR_BTN); }
-        });
+        // Hover effect
+        btn.setOnMouseEntered(e -> btn.setStyle("-fx-background-color: rgb(58,134,255); -fx-border-color: transparent; -fx-cursor: hand;"));
+        btn.setOnMouseExited(e -> btn.setStyle("-fx-background-color: rgb(30,39,60); -fx-border-color: transparent; -fx-cursor: hand;"));
 
-        // CONCEPT: LAMBDA -- action listener; only wire up if cardName given
+        // Action
         if (cardName != null) {
-            btn.addActionListener(e -> showCard(cardName));
+            btn.setOnAction(e -> showCard(cardName));
         }
 
         return btn;
